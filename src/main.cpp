@@ -130,7 +130,14 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
 class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
     struct Fields {
         CCDrawNode* m_editorDraw = nullptr;
+        std::vector<CCRect> m_editorTrail;
     };
+
+    $override
+    void onStopPlaytest() {
+        LevelEditorLayer::onStopPlaytest();
+        m_fields->m_editorTrail.clear();
+    }
 
     $override
     void postUpdate(float dt) {
@@ -149,13 +156,66 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
         drawNode->clear();
 
         if (!Mod::get()->getSettingValue<bool>("enabled")) return;
-        if (!Mod::get()->getSettingValue<bool>("show-in-editor")) return;
+        if (!Mod::get()->getSettingValue<bool>("show-in-editor")) {
+            m_fields->m_editorTrail.clear();
+            return;
+        }
+
+        // Limpa o nó nativo e qualquer nó extra do QOLMod na camada do editor para não sobrepor vermelho
+        if (m_debugDrawNode) {
+            m_debugDrawNode->clear();
+            if (auto parent = m_debugDrawNode->getParent()) {
+                for (auto* child : CCArrayExt<CCNode*>(parent->getChildren())) {
+                    if (child != drawNode) {
+                        if (auto otherDraw = typeinfo_cast<CCDrawNode*>(child)) {
+                            otherDraw->clear();
+                        }
+                    }
+                }
+            }
+        }
+
+        bool showEditorTrail = Mod::get()->getSettingValue<bool>("show-editor-trail");
+        bool isTesting = (m_playbackMode != PlaybackMode::Not);
+
+        if (isTesting && showEditorTrail) {
+            if (m_player1) {
+                CCRect r1 = m_player1->getObjectRect();
+                if (m_fields->m_editorTrail.empty() || 
+                    std::abs(m_fields->m_editorTrail.back().origin.x - r1.origin.x) > 1.5f ||
+                    std::abs(m_fields->m_editorTrail.back().origin.y - r1.origin.y) > 1.5f) {
+                    m_fields->m_editorTrail.push_back(r1);
+                    if (m_fields->m_editorTrail.size() > 300) {
+                        m_fields->m_editorTrail.erase(m_fields->m_editorTrail.begin());
+                    }
+                }
+            }
+            if (m_player2 && m_gameState.m_isDualMode) {
+                m_fields->m_editorTrail.push_back(m_player2->getObjectRect());
+            }
+        } else if (!isTesting) {
+            m_fields->m_editorTrail.clear();
+        }
 
         auto playerColor = Mod::get()->getSettingValue<ccColor4B>("player-color");
         auto hazardColor = Mod::get()->getSettingValue<ccColor4B>("hazard-color");
 
         ccColor4F pColF = ccc4FFromccc4B(playerColor);
         ccColor4F hColF = ccc4FFromccc4B(hazardColor);
+
+        if (showEditorTrail && isTesting) {
+            ccColor4F trailColF = pColF;
+            trailColF.a *= 0.6f;
+            for (auto const& rect : m_fields->m_editorTrail) {
+                CCPoint verts[4] = {
+                    ccp(rect.getMinX(), rect.getMinY()),
+                    ccp(rect.getMinX(), rect.getMaxY()),
+                    ccp(rect.getMaxX(), rect.getMaxY()),
+                    ccp(rect.getMaxX(), rect.getMinY())
+                };
+                drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.5f, trailColF);
+            }
+        }
 
         if (m_player1) {
             drawObjectHitbox(drawNode, m_player1, pColF);
