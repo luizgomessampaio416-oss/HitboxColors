@@ -1,6 +1,5 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
-#include <Geode/modify/LevelEditorLayer.hpp>
 #include <vector>
 
 using namespace geode::prelude;
@@ -8,20 +7,23 @@ using namespace geode::prelude;
 static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F const& color) {
     if (!obj || !drawNode) return;
 
-    if (obj->m_orientedBox) {
-        auto obb = obj->m_orientedBox;
-        CCPoint verts[4] = {
-            obb->m_corners[0],
-            obb->m_corners[1],
-            obb->m_corners[2],
-            obb->m_corners[3]
-        };
-        drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
-        return;
-    }
-
     CCRect rect = obj->getObjectRect();
     if (rect.size.width <= 0.1f || rect.size.height <= 0.1f) return;
+
+    if (obj->m_orientedBox) {
+        auto obb = obj->m_orientedBox;
+        // Evita desenhar o pontinho fantasma no canto (0,0)
+        if (obb->m_corners[0].x != 0.0f || obb->m_corners[0].y != 0.0f) {
+            CCPoint verts[4] = {
+                obb->m_corners[0],
+                obb->m_corners[1],
+                obb->m_corners[2],
+                obb->m_corners[3]
+            };
+            drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
+            return;
+        }
+    }
 
     CCPoint verts[4] = {
         ccp(rect.getMinX(), rect.getMinY()),
@@ -64,7 +66,6 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
 
         bool isDead = (m_player1 && m_player1->m_isDead) || (m_player2 && m_player2->m_isDead);
 
-        // Grava o rastro (Hitbox Trail) enquanto o player está vivo
         if (!isDead) {
             if (m_player1) {
                 CCRect r1 = m_player1->getObjectRect();
@@ -84,9 +85,9 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
 
         if (!isDead && !m_isPracticeMode) return;
 
-        // Evita sobreposição com a hitbox nativa do jogo na 1ª morte
-        if (m_debugDrawNode && m_debugDrawNode->isVisible()) {
-            m_debugDrawNode->setVisible(false);
+        // Limpa o desenho nativo do jogo em TODAS as mortes para não sobrepor vermelho no seu ciano/amarelo
+        if (m_debugDrawNode) {
+            m_debugDrawNode->clear();
         }
 
         auto playerColor = Mod::get()->getSettingValue<ccColor4B>("player-color");
@@ -95,7 +96,6 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
         ccColor4F pColF = ccc4FFromccc4B(playerColor);
         ccColor4F hColF = ccc4FFromccc4B(hazardColor);
 
-        // Desenha a trilha (Hitbox Trail) com transparência leve para destacar o player atual
         ccColor4F trailColF = pColF;
         trailColF.a *= 0.6f;
         for (auto const& rect : m_fields->m_trail) {
