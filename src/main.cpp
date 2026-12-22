@@ -8,9 +8,18 @@ using namespace geode::prelude;
 static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F const& color) {
     if (!obj || !drawNode) return;
 
+    // 1. Objetos circulares (serras, rodas, etc.)
+    if (obj->m_objectRadius > 0.0f) {
+        float scale = std::max(std::abs(obj->getScaleX()), std::abs(obj->getScaleY()));
+        float radius = obj->m_objectRadius * scale;
+        drawNode->drawCircle(obj->getPosition(), radius, ccc4f(0, 0, 0, 0), 0.75f, color, 32);
+        return;
+    }
+
     CCRect rect = obj->getObjectRect();
     if (rect.size.width <= 0.1f || rect.size.height <= 0.1f) return;
 
+    // 2. Objetos rotacionados ou inclinados (OBB)
     if (obj->m_orientedBox) {
         auto obb = obj->m_orientedBox;
         if (obb->m_corners[0].x != 0.0f || obb->m_corners[0].y != 0.0f) {
@@ -25,6 +34,7 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
         }
     }
 
+    // 3. Retângulo padrão
     CCPoint verts[4] = {
         ccp(rect.getMinX(), rect.getMinY()),
         ccp(rect.getMinX(), rect.getMaxY()),
@@ -161,7 +171,7 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
             return;
         }
 
-        // Limpa o nó nativo e qualquer nó extra do QOLMod na camada do editor para não sobrepor vermelho
+        // Limpa o nó nativo e qualquer CCDrawNode do QOLMod no Editor
         if (m_debugDrawNode) {
             m_debugDrawNode->clear();
             if (auto parent = m_debugDrawNode->getParent()) {
@@ -171,6 +181,13 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
                             otherDraw->clear();
                         }
                     }
+                }
+            }
+        }
+        for (auto* child : CCArrayExt<CCNode*>(this->getChildren())) {
+            if (child != drawNode) {
+                if (auto otherDraw = typeinfo_cast<CCDrawNode*>(child)) {
+                    otherDraw->clear();
                 }
             }
         }
