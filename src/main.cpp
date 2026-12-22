@@ -1,51 +1,85 @@
 #include <Geode/Geode.hpp>
-#include <Geode/modify/CCDrawNode.hpp>
+#include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/LevelEditorLayer.hpp>
 
 using namespace geode::prelude;
 
-class $modify(CustomHitboxDrawNode, CCDrawNode) {
+// Função auxiliar para desenhar a hitbox real de qualquer objeto (incluindo espinhos triangulares e rotação)
+static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F const& color) {
+    if (!obj || !drawNode) return;
+
+    // Se o objeto tiver hitbox orientada (OBB - como espinhos e player rotacionado)
+    if (obj->m_orientedBox) {
+        auto obb = obj->m_orientedBox;
+        CCPoint verts[4] = {
+            obb->m_corners[0],
+            obb->m_corners[1],
+            obb->m_corners[2],
+            obb->m_corners[3]
+        };
+        drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
+        return;
+    }
+
+    CCRect rect = obj->getObjectRect();
+    if (rect.size.width <= 0.1f || rect.size.height <= 0.1f) return;
+
+    CCPoint verts[4] = {
+        ccp(rect.getMinX(), rect.getMinY()),
+        ccp(rect.getMinX(), rect.getMaxY()),
+        ccp(rect.getMaxX(), rect.getMaxY()),
+        ccp(rect.getMaxX(), rect.getMinY())
+    };
+    drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
+}
+
+class $modify(CustomHitboxPlayLayer, PlayLayer) {
+    struct Fields {
+        CCDrawNode* m_customDraw = nullptr;
+    };
+
     $override
-    bool drawPolygon(CCPoint* verts, unsigned int count, const ccColor4F& fillColor, float borderWidth, const ccColor4F& borderColor) {
-        if (!Mod::get()->getSettingValue<bool>("enabled")) {
-            return CCDrawNode::drawPolygon(verts, count, fillColor, borderWidth, borderColor);
-        }
+    void postUpdate(float dt) {
+        PlayLayer::postUpdate(dt);
 
-        // Verifica se estamos dentro de uma fase (PlayLayer)
-        if (auto pl = PlayLayer::get()) {
-            // Verifica se o desenho atual é uma linha de hitbox (borda vermelha ou amarela sem preenchimento sólido)
-            bool isRedOrYellow = (borderColor.r > 0.8f && borderColor.b < 0.2f);
-
-            if (isRedOrYellow && verts && count >= 3) {
-                // Calcula o centro do polígono sendo desenhado
-                float minX = verts[0].x, maxX = verts[0].x;
-                float minY = verts[0].y, maxY = verts[0].y;
-                for (unsigned int i = 1; i < count; ++i) {
-                    minX = std::min(minX, verts[i].x);
-                    maxX = std::max(maxX, verts[i].x);
-                    minY = std::min(minY, verts[i].y);
-                    maxY = std::max(maxY, verts[i].y);
-                }
-                CCPoint center = ccp((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
-
-                // Checa se pertence ao Player 1 ou Player 2
-                bool isPlayer = false;
-                if (pl->m_player1 && pl->m_player1->getPosition().getDistance(center) < 5.0f) {
-                    isPlayer = true;
-                } else if (pl->m_player2 && pl->m_gameState.m_isDualMode && pl->m_player2->getPosition().getDistance(center) < 5.0f) {
-                    isPlayer = true;
-                }
-
-                if (isPlayer) {
-                    auto pCol = Mod::get()->getSettingValue<ccColor4B>("player-color");
-                    return CCDrawNode::drawPolygon(verts, count, fillColor, borderWidth, ccc4FFromccc4B(pCol));
-                } else if (borderColor.r > 0.8f && borderColor.g < 0.2f && borderColor.b < 0.2f) {
-                    // Se era vermelho puro e não é o player, é um espinho/hazard
-                    auto hCol = Mod::get()->getSettingValue<ccColor4B>("hazard-color");
-                    return CCDrawNode::drawPolygon(verts, count, fillColor, borderWidth, ccc4FFromccc4B(hCol));
-                }
+        if (!m_fields->m_customDraw) {
+            m_fields->m_customDraw = CCDrawNode::create();
+            if (m_debugDrawNode && m_debugDrawNode->getParent()) {
+                m_debugDrawNode->getParent()->addChild(m_fields->m_customDraw, 999999);
+            } else {
+                this->addChild(m_fields->m_customDraw, 999999);
             }
         }
 
-        return CCDrawNode::drawPolygon(verts, count, fillColor, borderWidth, borderColor);
+        auto drawNode = m_fields->m_customDraw;
+        drawNode->clear();
+
+        if (!Mod::get()->getSettingValue<bool>("enabled")) return;
+
+        // Só mostra quando morrer OU quando estiver no modo Prática (nunca durante o gameplay normal vivo)
+        bool isDead = (m_player1 && m_player1->m_isDead) || (m_player2 && m_player2->m_isDead);
+        if (!isDead && !m_isPracticeMode) return;
+
+        auto playerColor = Mod::get()->getSettingValue<ccColor4B>("player-color");
+        auto hazardColor = Mod::get()->getSettingValue<ccColor4B>("hazard-color");
+
+        ccColor4F pColF = ccc4FFromccc4B(playerColor);
+        ccColor4F hColF = ccc4FFromccc4B(hazardColor);
+
+        if (m_player1) {
+            drawObjectHitbox(drawNode, m_player1, pColF);
+        }
+        if (m_player2 && m_gameState.m_isDualMode) {
+            drawObjectHitbox(drawNode, m_player2, pColF);
+        }
+
+        if (m_objects) {
+            for (auto* obj : CCArrayExt<GameObject*>(m_objects)) {
+                if (!obj || !obj->isVisible()) continue;
+                if (obj->m_objectType == GameObjectType::Hazard || obj->m_objectType == GameObjectType::AnimatedHazard) {
+                    drawObjectHitbox(drawNode, obj, hColF);
+                }
+            }
+        }
     }
 };
