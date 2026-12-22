@@ -8,7 +8,7 @@
 	"name": "Hitbox Colors",
 	"version": "v1.0.0",
 	"developer": "Luiz",
-	"description": "Personalize as cores das hitboxes do player e dos espinhos.",
+	"description": "Personalize as cores das hitboxes do player, espinhos, blocos e orbs.",
 	"settings": {
 		"enabled": {
 			"name": "Ativar Mod",
@@ -30,6 +30,16 @@
 			"type": "bool",
 			"default": false
 		},
+		"show-solids": {
+			"name": "Mostrar Blocos Sólidos",
+			"type": "bool",
+			"default": true
+		},
+		"show-interactables": {
+			"name": "Mostrar Orbs, Pads e Portais",
+			"type": "bool",
+			"default": false
+		},
 		"show-trail": {
 			"name": "Mostrar Hitbox Trail (Fases)",
 			"type": "bool",
@@ -37,6 +47,11 @@
 		},
 		"show-editor-trail": {
 			"name": "Mostrar Hitbox Trail (Editor)",
+			"type": "bool",
+			"default": false
+		},
+		"keep-editor-on-stop": {
+			"name": "Manter Hitbox ao Parar no Editor",
 			"type": "bool",
 			"default": false
 		},
@@ -49,6 +64,16 @@
 			"name": "Cor da Hitbox dos Espinhos",
 			"type": "rgba",
 			"default": [0, 255, 255, 255]
+		},
+		"solid-color": {
+			"name": "Cor dos Blocos Sólidos",
+			"type": "rgba",
+			"default": [0, 120, 255, 255]
+		},
+		"interactable-color": {
+			"name": "Cor das Orbs, Pads e Portais",
+			"type": "rgba",
+			"default": [0, 255, 80, 255]
 		}
 	}
 }
