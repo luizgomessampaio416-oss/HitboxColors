@@ -174,16 +174,24 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
             if (m_player1) {
                 CCRect r1 = m_player1->getObjectRect();
                 if (m_fields->m_trail.empty() || 
-                    std::abs(m_fields->m_trail.back().origin.x - r1.origin.x) > 1.5f ||
-                    std::abs(m_fields->m_trail.back().origin.y - r1.origin.y) > 1.5f) {
+                    std::abs(m_fields->m_trail.back().origin.x - r1.origin.x) > 0.05f ||
+                    std::abs(m_fields->m_trail.back().origin.y - r1.origin.y) > 0.05f) {
                     m_fields->m_trail.push_back(r1);
-                    if (m_fields->m_trail.size() > 300) {
+                    if (m_fields->m_trail.size() > 600) {
                         m_fields->m_trail.erase(m_fields->m_trail.begin());
                     }
                 }
             }
             if (m_player2 && m_gameState.m_isDualMode) {
-                m_fields->m_trail.push_back(m_player2->getObjectRect());
+                CCRect r2 = m_player2->getObjectRect();
+                if (m_fields->m_trail.empty() || 
+                    std::abs(m_fields->m_trail.back().origin.x - r2.origin.x) > 0.05f ||
+                    std::abs(m_fields->m_trail.back().origin.y - r2.origin.y) > 0.05f) {
+                    m_fields->m_trail.push_back(r2);
+                    if (m_fields->m_trail.size() > 600) {
+                        m_fields->m_trail.erase(m_fields->m_trail.begin());
+                    }
+                }
             }
         }
 
@@ -269,18 +277,23 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
             if (m_player1) {
                 CCRect r1 = m_player1->getObjectRect();
                 if (r1.origin.x > 1.0f && (m_fields->m_editorTrail.empty() || 
-                    std::abs(m_fields->m_editorTrail.back().origin.x - r1.origin.x) > 1.5f ||
-                    std::abs(m_fields->m_editorTrail.back().origin.y - r1.origin.y) > 1.5f)) {
+                    std::abs(m_fields->m_editorTrail.back().origin.x - r1.origin.x) > 0.05f ||
+                    std::abs(m_fields->m_editorTrail.back().origin.y - r1.origin.y) > 0.05f)) {
                     m_fields->m_editorTrail.push_back(r1);
-                    if (m_fields->m_editorTrail.size() > 300) {
+                    if (m_fields->m_editorTrail.size() > 600) {
                         m_fields->m_editorTrail.erase(m_fields->m_editorTrail.begin());
                     }
                 }
             }
             if (m_player2 && m_gameState.m_isDualMode) {
                 CCRect r2 = m_player2->getObjectRect();
-                if (r2.origin.x > 1.0f) {
+                if (r2.origin.x > 1.0f && (m_fields->m_editorTrail.empty() || 
+                    std::abs(m_fields->m_editorTrail.back().origin.x - r2.origin.x) > 0.05f ||
+                    std::abs(m_fields->m_editorTrail.back().origin.y - r2.origin.y) > 0.05f)) {
                     m_fields->m_editorTrail.push_back(r2);
+                    if (m_fields->m_editorTrail.size() > 600) {
+                        m_fields->m_editorTrail.erase(m_fields->m_editorTrail.begin());
+                    }
                 }
             }
         } else if (!isTesting && !keepOnStop) {
