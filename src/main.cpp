@@ -1,14 +1,13 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
+#include <vector>
 
 using namespace geode::prelude;
 
-// Função auxiliar para desenhar a hitbox real de qualquer objeto (incluindo espinhos triangulares e rotação)
 static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F const& color) {
     if (!obj || !drawNode) return;
 
-    // Se o objeto tiver hitbox orientada (OBB - como espinhos e player rotacionado)
     if (obj->m_orientedBox) {
         auto obb = obj->m_orientedBox;
         CCPoint verts[4] = {
@@ -36,7 +35,14 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
 class $modify(CustomHitboxPlayLayer, PlayLayer) {
     struct Fields {
         CCDrawNode* m_customDraw = nullptr;
+        std::vector<CCRect> m_trail;
     };
+
+    $override
+    void resetLevel() {
+        PlayLayer::resetLevel();
+        m_fields->m_trail.clear();
+    }
 
     $override
     void postUpdate(float dt) {
@@ -56,15 +62,51 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
 
         if (!Mod::get()->getSettingValue<bool>("enabled")) return;
 
-        // Só mostra quando morrer OU quando estiver no modo Prática (nunca durante o gameplay normal vivo)
         bool isDead = (m_player1 && m_player1->m_isDead) || (m_player2 && m_player2->m_isDead);
+
+        // Grava o rastro (Hitbox Trail) enquanto o player está vivo
+        if (!isDead) {
+            if (m_player1) {
+                CCRect r1 = m_player1->getObjectRect();
+                if (m_fields->m_trail.empty() || 
+                    std::abs(m_fields->m_trail.back().origin.x - r1.origin.x) > 1.5f ||
+                    std::abs(m_fields->m_trail.back().origin.y - r1.origin.y) > 1.5f) {
+                    m_fields->m_trail.push_back(r1);
+                    if (m_fields->m_trail.size() > 300) {
+                        m_fields->m_trail.erase(m_fields->m_trail.begin());
+                    }
+                }
+            }
+            if (m_player2 && m_gameState.m_isDualMode) {
+                m_fields->m_trail.push_back(m_player2->getObjectRect());
+            }
+        }
+
         if (!isDead && !m_isPracticeMode) return;
+
+        // Evita sobreposição com a hitbox nativa do jogo na 1ª morte
+        if (m_debugDrawNode && m_debugDrawNode->isVisible()) {
+            m_debugDrawNode->setVisible(false);
+        }
 
         auto playerColor = Mod::get()->getSettingValue<ccColor4B>("player-color");
         auto hazardColor = Mod::get()->getSettingValue<ccColor4B>("hazard-color");
 
         ccColor4F pColF = ccc4FFromccc4B(playerColor);
         ccColor4F hColF = ccc4FFromccc4B(hazardColor);
+
+        // Desenha a trilha (Hitbox Trail) com transparência leve para destacar o player atual
+        ccColor4F trailColF = pColF;
+        trailColF.a *= 0.6f;
+        for (auto const& rect : m_fields->m_trail) {
+            CCPoint verts[4] = {
+                ccp(rect.getMinX(), rect.getMinY()),
+                ccp(rect.getMinX(), rect.getMaxY()),
+                ccp(rect.getMaxX(), rect.getMaxY()),
+                ccp(rect.getMaxX(), rect.getMinY())
+            };
+            drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.5f, trailColF);
+        }
 
         if (m_player1) {
             drawObjectHitbox(drawNode, m_player1, pColF);
