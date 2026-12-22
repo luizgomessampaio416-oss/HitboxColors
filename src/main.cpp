@@ -20,7 +20,7 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
     CCRect rect = obj->getObjectRect();
     if (rect.size.width <= 0.1f || rect.size.height <= 0.1f) return;
 
-    // 2. Rampas (Slopes) usando os métodos nativos do próprio Geometry Dash
+    // 2. Rampas (Slopes) com a orientação desinvertida
     if (obj->m_objectType == GameObjectType::Slope) {
         CCPoint bl = ccp(rect.getMinX(), rect.getMinY());
         CCPoint tl = ccp(rect.getMinX(), rect.getMaxY());
@@ -31,11 +31,11 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
         bool wallLeft = obj->slopeWallLeft();
 
         CCPoint verts[3];
-        if (floorTop && !wallLeft) { // Chão, parede na direita (/)
+        if (!floorTop && wallLeft) { // Chão, parede na direita (/)
             verts[0] = bl; verts[1] = tr; verts[2] = br;
-        } else if (floorTop && wallLeft) { // Chão, parede na esquerda (\)
+        } else if (!floorTop && !wallLeft) { // Chão, parede na esquerda (\)
             verts[0] = bl; verts[1] = tl; verts[2] = br;
-        } else if (!floorTop && !wallLeft) { // Teto, parede na direita (\)
+        } else if (floorTop && wallLeft) { // Teto, parede na direita (\)
             verts[0] = tl; verts[1] = tr; verts[2] = br;
         } else { // Teto, parede na esquerda (/)
             verts[0] = bl; verts[1] = tl; verts[2] = tr;
