@@ -20,7 +20,7 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
     CCRect rect = obj->getObjectRect();
     if (rect.size.width <= 0.1f || rect.size.height <= 0.1f) return;
 
-    // 2. Rampas (Slopes) com a direção corrigida
+    // 2. Rampas (Slopes) com os 4 lados do losango corrigidos
     if (obj->m_objectType == GameObjectType::Slope) {
         CCPoint bl = ccp(rect.getMinX(), rect.getMinY());
         CCPoint tl = ccp(rect.getMinX(), rect.getMaxY());
@@ -29,14 +29,14 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
 
         CCPoint verts[3];
         int dir = obj->m_slopeDirection;
-        if (dir == 0) { // Sobe para direita (/)
+        if (dir == 0) { // Baixo-direita (/)
             verts[0] = bl; verts[1] = tr; verts[2] = br;
-        } else if (dir == 1) { // Sobe para esquerda (\)
+        } else if (dir == 1) { // Baixo-esquerda (\)
             verts[0] = bl; verts[1] = tl; verts[2] = br;
-        } else if (dir == 2) { // Teto inclinado esquerda
-            verts[0] = tl; verts[1] = tr; verts[2] = br;
-        } else { // Teto inclinado direita
+        } else if (dir == 2) { // Cima-esquerda (/)
             verts[0] = bl; verts[1] = tl; verts[2] = tr;
+        } else { // Cima-direita (\)
+            verts[0] = tl; verts[1] = tr; verts[2] = br;
         }
         drawNode->drawPolygon(verts, 3, ccc4f(0, 0, 0, 0), 0.75f, color);
         return;
@@ -232,7 +232,6 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
         }
     }
 
-    // Roda o tempo inteiro no Editor, mesmo parado construindo!
     $override
     void updateVisibility(float dt) {
         LevelEditorLayer::updateVisibility(dt);
