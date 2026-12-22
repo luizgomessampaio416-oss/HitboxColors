@@ -10,6 +10,11 @@
 	"developer": "Luiz",
 	"description": "Personalize as cores das hitboxes do player e dos espinhos.",
 	"settings": {
+		"enabled": {
+			"name": "Ativar Cores Customizadas",
+			"type": "bool",
+			"default": true
+		},
 		"player-color": {
 			"name": "Cor da Hitbox do Player",
 			"type": "rgba",
@@ -18,7 +23,7 @@
 		"hazard-color": {
 			"name": "Cor da Hitbox dos Espinhos",
 			"type": "rgba",
-			"default": [255, 0, 0, 255]
+			"default": [0, 255, 255, 255]
 		}
 	}
 }
