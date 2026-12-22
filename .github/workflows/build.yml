@@ -51,13 +51,12 @@ jobs:
           name: build-Android64
           path: packages/android
 
-      - name: Setup Geode CLI
-        uses: geode-sdk/setup-geode@main
-
       - name: Merge .geode files
         run: |
-          mkdir -p final
-          geode package merge packages/win/*.geode packages/android/*.geode -o final/luizgomessampaio.hitbox-colors.geode
+          mkdir -p merged final
+          unzip -o packages/win/*.geode -d merged
+          unzip -o packages/android/*.geode -d merged
+          cd merged && zip -r ../final/luizgomessampaio.hitbox-colors.geode .
 
       - name: Upload Universal Mod
         uses: actions/upload-artifact@v4
