@@ -3,14 +3,13 @@
 #include <Geode/modify/LevelEditorLayer.hpp>
 #include <vector>
 #include <algorithm>
-#include <cctype>
 
 using namespace geode::prelude;
 
 static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F const& color) {
     if (!obj || !drawNode) return;
 
-    // 1. Objetos circulares (serras, rodas, etc.)
+    // 1. Objetos circulares (serras, orbs, rodas)
     if (obj->m_objectRadius > 0.0f) {
         float scale = std::max(std::abs(obj->getScaleX()), std::abs(obj->getScaleY()));
         float radius = obj->m_objectRadius * scale;
@@ -21,7 +20,29 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
     CCRect rect = obj->getObjectRect();
     if (rect.size.width <= 0.1f || rect.size.height <= 0.1f) return;
 
-    // 2. Objetos rotacionados ou inclinados (OBB)
+    // 2. Rampas (Slopes) desenhadas como triângulo exato
+    if (obj->m_objectType == GameObjectType::Slope) {
+        CCPoint bl = ccp(rect.getMinX(), rect.getMinY());
+        CCPoint tl = ccp(rect.getMinX(), rect.getMaxY());
+        CCPoint tr = ccp(rect.getMaxX(), rect.getMaxY());
+        CCPoint br = ccp(rect.getMaxX(), rect.getMinY());
+
+        CCPoint verts[3];
+        int dir = obj->m_slopeDirection;
+        if (dir == 0) { // Sobe para direita (\)
+            verts[0] = bl; verts[1] = tl; verts[2] = br;
+        } else if (dir == 1) { // Sobe para esquerda (/)
+            verts[0] = bl; verts[1] = tr; verts[2] = br;
+        } else if (dir == 2) { // Teto inclinado esquerda
+            verts[0] = bl; verts[1] = tl; verts[2] = tr;
+        } else { // Teto inclinado direita
+            verts[0] = tl; verts[1] = tr; verts[2] = br;
+        }
+        drawNode->drawPolygon(verts, 3, ccc4f(0, 0, 0, 0), 0.75f, color);
+        return;
+    }
+
+    // 3. Objetos rotacionados (OBB)
     if (obj->m_orientedBox) {
         auto obb = obj->m_orientedBox;
         if (obb->m_corners[0].x != 0.0f || obb->m_corners[0].y != 0.0f) {
@@ -36,7 +57,7 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
         }
     }
 
-    // 3. Retângulo padrão
+    // 4. Retângulo padrão
     CCPoint verts[4] = {
         ccp(rect.getMinX(), rect.getMinY()),
         ccp(rect.getMinX(), rect.getMaxY()),
@@ -46,14 +67,66 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
     drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
 }
 
-static void hideOtherHitboxNodes(CCNode* container, CCNode* ourNode) {
-    if (!container || !container->getChildren()) return;
-    for (auto* child : CCArrayExt<CCNode*>(container->getChildren())) {
-        if (!child || child == ourNode) continue;
-        std::string id = child->getID();
-        std::transform(id.begin(), id.end(), id.begin(), ::tolower);
-        if (id.find("hitbox") != std::string::npos || id.find("qolmod") != std::string::npos) {
-            child->setVisible(false);
+static bool isInteractableObject(GameObjectType type) {
+    switch (type) {
+        case GameObjectType::YellowJumpPad:
+        case GameObjectType::PinkJumpPad:
+        case GameObjectType::RedJumpPad:
+        case GameObjectType::GravityPad:
+        case GameObjectType::YellowJumpRing:
+        case GameObjectType::PinkJumpRing:
+        case GameObjectType::RedJumpRing:
+        case GameObjectType::GravityRing:
+        case GameObjectType::GreenRing:
+        case GameObjectType::DashRing:
+        case GameObjectType::GravityDashRing:
+        case GameObjectType::DropRing:
+        case GameObjectType::CustomRing:
+        case GameObjectType::SpiderOrb:
+        case GameObjectType::SpiderPad:
+        case GameObjectType::TeleportPortal:
+        case GameObjectType::CubePortal:
+        case GameObjectType::ShipPortal:
+        case GameObjectType::BallPortal:
+        case GameObjectType::UfoPortal:
+        case GameObjectType::WavePortal:
+        case GameObjectType::RobotPortal:
+        case GameObjectType::SpiderPortal:
+        case GameObjectType::SwingPortal:
+        case GameObjectType::InverseGravityPortal:
+        case GameObjectType::NormalGravityPortal:
+        case GameObjectType::InverseMirrorPortal:
+        case GameObjectType::NormalMirrorPortal:
+        case GameObjectType::RegularSizePortal:
+        case GameObjectType::MiniSizePortal:
+        case GameObjectType::DualPortal:
+        case GameObjectType::SoloPortal:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static void drawAllLevelObjects(CCDrawNode* drawNode, CCArray* objects) {
+    if (!drawNode || !objects) return;
+
+    bool showSolids = Mod::get()->getSettingValue<bool>("show-solids");
+    bool showInteractables = Mod::get()->getSettingValue<bool>("show-interactables");
+
+    ccColor4F hColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("hazard-color"));
+    ccColor4F sColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("solid-color"));
+    ccColor4F iColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("interactable-color"));
+
+    for (auto* obj : CCArrayExt<GameObject*>(objects)) {
+        if (!obj || !obj->isVisible()) continue;
+
+        auto type = obj->m_objectType;
+        if (type == GameObjectType::Hazard || type == GameObjectType::AnimatedHazard) {
+            drawObjectHitbox(drawNode, obj, hColF);
+        } else if (showSolids && (type == GameObjectType::Solid || type == GameObjectType::Slope)) {
+            drawObjectHitbox(drawNode, obj, sColF);
+        } else if (showInteractables && isInteractableObject(type)) {
+            drawObjectHitbox(drawNode, obj, iColF);
         }
     }
 }
@@ -113,11 +186,7 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
 
         if (!showOnDeath && !showInPractice) return;
 
-        auto playerColor = Mod::get()->getSettingValue<ccColor4B>("player-color");
-        auto hazardColor = Mod::get()->getSettingValue<ccColor4B>("hazard-color");
-
-        ccColor4F pColF = ccc4FFromccc4B(playerColor);
-        ccColor4F hColF = ccc4FFromccc4B(hazardColor);
+        ccColor4F pColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("player-color"));
 
         if (showTrail) {
             ccColor4F trailColF = pColF;
@@ -140,14 +209,7 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
             drawObjectHitbox(drawNode, m_player2, pColF);
         }
 
-        if (m_objects) {
-            for (auto* obj : CCArrayExt<GameObject*>(m_objects)) {
-                if (!obj || !obj->isVisible()) continue;
-                if (obj->m_objectType == GameObjectType::Hazard || obj->m_objectType == GameObjectType::AnimatedHazard) {
-                    drawObjectHitbox(drawNode, obj, hColF);
-                }
-            }
-        }
+        drawAllLevelObjects(drawNode, m_objects);
     }
 };
 
@@ -157,6 +219,14 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
         std::vector<CCRect> m_editorTrail;
         bool m_wasTesting = false;
     };
+
+    $override
+    void onStopPlaytest() {
+        LevelEditorLayer::onStopPlaytest();
+        if (!Mod::get()->getSettingValue<bool>("keep-editor-on-stop")) {
+            m_fields->m_editorTrail.clear();
+        }
+    }
 
     $override
     void postUpdate(float dt) {
@@ -180,13 +250,8 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
             return;
         }
 
-        if (m_debugDrawNode) {
-            m_debugDrawNode->setVisible(false);
-            hideOtherHitboxNodes(m_debugDrawNode->getParent(), drawNode);
-        }
-        hideOtherHitboxNodes(this, drawNode);
-
         bool showEditorTrail = Mod::get()->getSettingValue<bool>("show-editor-trail");
+        bool keepOnStop = Mod::get()->getSettingValue<bool>("keep-editor-on-stop");
         bool isTesting = (m_playbackMode != PlaybackMode::Not);
 
         if (isTesting && !m_fields->m_wasTesting) {
@@ -212,15 +277,13 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
                     m_fields->m_editorTrail.push_back(r2);
                 }
             }
+        } else if (!isTesting && !keepOnStop) {
+            m_fields->m_editorTrail.clear();
         }
 
-        auto playerColor = Mod::get()->getSettingValue<ccColor4B>("player-color");
-        auto hazardColor = Mod::get()->getSettingValue<ccColor4B>("hazard-color");
+        ccColor4F pColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("player-color"));
 
-        ccColor4F pColF = ccc4FFromccc4B(playerColor);
-        ccColor4F hColF = ccc4FFromccc4B(hazardColor);
-
-        if (showEditorTrail) {
+        if (showEditorTrail && (isTesting || keepOnStop)) {
             ccColor4F trailColF = pColF;
             trailColF.a *= 0.6f;
             for (auto const& rect : m_fields->m_editorTrail) {
@@ -234,20 +297,15 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
             }
         }
 
-        if (m_player1) {
-            drawObjectHitbox(drawNode, m_player1, pColF);
-        }
-        if (m_player2 && m_gameState.m_isDualMode) {
-            drawObjectHitbox(drawNode, m_player2, pColF);
-        }
-
-        if (m_objects) {
-            for (auto* obj : CCArrayExt<GameObject*>(m_objects)) {
-                if (!obj || !obj->isVisible()) continue;
-                if (obj->m_objectType == GameObjectType::Hazard || obj->m_objectType == GameObjectType::AnimatedHazard) {
-                    drawObjectHitbox(drawNode, obj, hColF);
-                }
+        if (isTesting || keepOnStop) {
+            if (m_player1) {
+                drawObjectHitbox(drawNode, m_player1, pColF);
+            }
+            if (m_player2 && m_gameState.m_isDualMode) {
+                drawObjectHitbox(drawNode, m_player2, pColF);
             }
         }
+
+        drawAllLevelObjects(drawNode, m_objects);
     }
 };
