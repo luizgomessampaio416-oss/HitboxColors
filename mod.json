@@ -31,9 +31,14 @@
 			"default": false
 		},
 		"show-trail": {
-			"name": "Mostrar Hitbox Trail (Rastro)",
+			"name": "Mostrar Hitbox Trail (Fases)",
 			"type": "bool",
 			"default": true
+		},
+		"show-editor-trail": {
+			"name": "Mostrar Hitbox Trail (Editor)",
+			"type": "bool",
+			"default": false
 		},
 		"player-color": {
 			"name": "Cor da Hitbox do Player",
