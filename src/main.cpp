@@ -9,37 +9,22 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
     };
 
     $override
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
-
-        m_fields->m_customDraw = CCDrawNode::create();
-        if (m_objectLayer) {
-            m_objectLayer->addChild(m_fields->m_customDraw, 999999);
-        } else {
-            this->addChild(m_fields->m_customDraw, 999999);
-        }
-
-        return true;
-    }
-
-    $override
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
 
-        auto drawNode = m_fields->m_customDraw;
-        if (!drawNode) return;
-
-        drawNode->clear();
-
-        // Verifica se as hitboxes estão visíveis no jogo ou ativadas no QOLMod
-        bool debugVisible = (m_debugDrawNode && m_debugDrawNode->isVisible());
-        if (auto qol = Loader::get()->getLoadedMod("thesillydoggo.qolmod")) {
-            if (qol->getSavedValue<bool>("show-hitboxes")) {
-                debugVisible = true;
+        if (!m_fields->m_customDraw) {
+            m_fields->m_customDraw = CCDrawNode::create();
+            if (m_debugDrawNode && m_debugDrawNode->getParent()) {
+                m_debugDrawNode->getParent()->addChild(m_fields->m_customDraw, 999999);
+            } else {
+                this->addChild(m_fields->m_customDraw, 999999);
             }
         }
 
-        if (!debugVisible) return;
+        auto drawNode = m_fields->m_customDraw;
+        drawNode->clear();
+
+        if (!Mod::get()->getSettingValue<bool>("enabled")) return;
 
         auto playerColor = Mod::get()->getSettingValue<ccColor4B>("player-color");
         auto hazardColor = Mod::get()->getSettingValue<ccColor4B>("hazard-color");
