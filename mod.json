@@ -1,0 +1,24 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"android": "2.2091",
+		"win": "2.2091"
+	},
+	"id": "luizgomessampaio.hitbox-colors",
+	"name": "Hitbox Colors",
+	"version": "v1.0.0",
+	"developer": "Luiz",
+	"description": "Personalize as cores das hitboxes do player e dos espinhos.",
+	"settings": {
+		"player-color": {
+			"name": "Cor da Hitbox do Player",
+			"type": "rgba",
+			"default": [255, 255, 0, 255]
+		},
+		"hazard-color": {
+			"name": "Cor da Hitbox dos Espinhos",
+			"type": "rgba",
+			"default": [255, 0, 0, 255]
+		}
+	}
+}
