@@ -8,7 +8,7 @@
 	"name": "Hitbox Colors",
 	"version": "v1.0.0",
 	"developer": "Luiz",
-	"description": "Personalize as cores das hitboxes do player, espinhos, blocos, orbs e triggers.",
+		"description": "Personalize as cores das hitboxes do player, espinhos, blocos, orbs e triggers. AVISO: Desative todas as hitboxes nativas do GD (Prática, Editor e Configurações) e de outros mods para evitar que as cores se misturem.",
 	"settings": {
 		"enabled": {
 			"name": "Ativar Mod",
