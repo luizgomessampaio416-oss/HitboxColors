@@ -1,15 +1,18 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
+#include <Geode/modify/PlayerObject.hpp>
 #include <vector>
 #include <algorithm>
 
 using namespace geode::prelude;
 
+static std::vector<CCRect> g_playTrail;
+static std::vector<CCRect> g_editorTrail;
+
 static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F const& color) {
     if (!obj || !drawNode) return;
 
-    // 1. Objetos circulares (serras, orbs, rodas)
     if (obj->m_objectRadius > 0.0f) {
         float scale = std::max(std::abs(obj->getScaleX()), std::abs(obj->getScaleY()));
         float radius = obj->m_objectRadius * scale;
@@ -20,7 +23,6 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
     CCRect rect = obj->getObjectRect();
     if (rect.size.width <= 0.1f || rect.size.height <= 0.1f) return;
 
-    // 2. Rampas (Slopes) com wallLeft invertido
     if (obj->m_objectType == GameObjectType::Slope) {
         CCPoint bl = ccp(rect.getMinX(), rect.getMinY());
         CCPoint tl = ccp(rect.getMinX(), rect.getMaxY());
@@ -31,20 +33,19 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
         bool wallLeft = !obj->slopeWallLeft();
 
         CCPoint verts[3];
-        if (!floorTop && wallLeft) { // Chão, sobe para direita (/)
+        if (!floorTop && wallLeft) {
             verts[0] = bl; verts[1] = tr; verts[2] = br;
-        } else if (!floorTop && !wallLeft) { // Chão, sobe para esquerda (\)
+        } else if (!floorTop && !wallLeft) {
             verts[0] = bl; verts[1] = tl; verts[2] = br;
-        } else if (floorTop && wallLeft) { // Teto, desce para esquerda (\)
+        } else if (floorTop && wallLeft) {
             verts[0] = tl; verts[1] = tr; verts[2] = br;
-        } else { // Teto, sobe para direita (/)
+        } else {
             verts[0] = bl; verts[1] = tl; verts[2] = tr;
         }
         drawNode->drawPolygon(verts, 3, ccc4f(0, 0, 0, 0), 0.75f, color);
         return;
     }
 
-    // 3. Objetos rotacionados (OBB)
     if (obj->m_orientedBox) {
         auto obb = obj->m_orientedBox;
         if (obb->m_corners[0].x != 0.0f || obb->m_corners[0].y != 0.0f) {
@@ -59,7 +60,6 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
         }
     }
 
-    // 4. Retângulo padrão
     CCPoint verts[4] = {
         ccp(rect.getMinX(), rect.getMinY()),
         ccp(rect.getMinX(), rect.getMaxY()),
@@ -137,16 +137,62 @@ static void drawAllLevelObjects(CCDrawNode* drawNode, CCArray* objects, bool isE
     }
 }
 
+class $modify(CustomHitboxPlayerObject, PlayerObject) {
+    $override
+    void update(float dt) {
+        PlayerObject::update(dt);
+
+        if (!Mod::get()->getSettingValue<bool>("enabled")) return;
+        if (m_isDead) return;
+
+        CCRect r = this->getObjectRect();
+        if (r.origin.x <= 1.0f || r.size.width <= 0.1f) return;
+
+        if (auto pl = PlayLayer::get()) {
+            if (!Mod::get()->getSettingValue<bool>("show-trail")) return;
+            if (this != pl->m_player1 && (!pl->m_gameState.m_isDualMode || this != pl->m_player2)) return;
+
+            if (g_playTrail.empty() ||
+                std::abs(g_playTrail.back().origin.x - r.origin.x) > 0.01f ||
+                std::abs(g_playTrail.back().origin.y - r.origin.y) > 0.01f) {
+                g_playTrail.push_back(r);
+                if (g_playTrail.size() > 1200) {
+                    g_playTrail.erase(g_playTrail.begin());
+                }
+            }
+        } else if (auto lel = LevelEditorLayer::get()) {
+            if (!Mod::get()->getSettingValue<bool>("show-in-editor")) return;
+            if (!Mod::get()->getSettingValue<bool>("show-editor-trail")) return;
+            if (lel->m_playbackMode == PlaybackMode::Not) return;
+            if (this != lel->m_player1 && (!lel->m_gameState.m_isDualMode || this != lel->m_player2)) return;
+
+            if (g_editorTrail.empty() ||
+                std::abs(g_editorTrail.back().origin.x - r.origin.x) > 0.01f ||
+                std::abs(g_editorTrail.back().origin.y - r.origin.y) > 0.01f) {
+                g_editorTrail.push_back(r);
+                if (g_editorTrail.size() > 1200) {
+                    g_editorTrail.erase(g_editorTrail.begin());
+                }
+            }
+        }
+    }
+};
+
 class $modify(CustomHitboxPlayLayer, PlayLayer) {
     struct Fields {
         CCDrawNode* m_customDraw = nullptr;
-        std::vector<CCRect> m_trail;
     };
 
     $override
     void resetLevel() {
         PlayLayer::resetLevel();
-        m_fields->m_trail.clear();
+        g_playTrail.clear();
+    }
+
+    $override
+    void onQuit() {
+        g_playTrail.clear();
+        PlayLayer::onQuit();
     }
 
     $override
@@ -168,33 +214,6 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
         if (!Mod::get()->getSettingValue<bool>("enabled")) return;
 
         bool isDead = (m_player1 && m_player1->m_isDead) || (m_player2 && m_player2->m_isDead);
-        bool showTrail = Mod::get()->getSettingValue<bool>("show-trail");
-
-        if (!isDead && showTrail) {
-            if (m_player1) {
-                CCRect r1 = m_player1->getObjectRect();
-                if (m_fields->m_trail.empty() || 
-                    std::abs(m_fields->m_trail.back().origin.x - r1.origin.x) > 0.05f ||
-                    std::abs(m_fields->m_trail.back().origin.y - r1.origin.y) > 0.05f) {
-                    m_fields->m_trail.push_back(r1);
-                    if (m_fields->m_trail.size() > 600) {
-                        m_fields->m_trail.erase(m_fields->m_trail.begin());
-                    }
-                }
-            }
-            if (m_player2 && m_gameState.m_isDualMode) {
-                CCRect r2 = m_player2->getObjectRect();
-                if (m_fields->m_trail.empty() || 
-                    std::abs(m_fields->m_trail.back().origin.x - r2.origin.x) > 0.05f ||
-                    std::abs(m_fields->m_trail.back().origin.y - r2.origin.y) > 0.05f) {
-                    m_fields->m_trail.push_back(r2);
-                    if (m_fields->m_trail.size() > 600) {
-                        m_fields->m_trail.erase(m_fields->m_trail.begin());
-                    }
-                }
-            }
-        }
-
         bool showOnDeath = Mod::get()->getSettingValue<bool>("show-on-death") && isDead;
         bool showInPractice = Mod::get()->getSettingValue<bool>("show-in-practice") && m_isPracticeMode;
 
@@ -202,10 +221,10 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
 
         ccColor4F pColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("player-color"));
 
-        if (showTrail) {
+        if (Mod::get()->getSettingValue<bool>("show-trail")) {
             ccColor4F trailColF = pColF;
-            trailColF.a *= 0.6f;
-            for (auto const& rect : m_fields->m_trail) {
+            trailColF.a *= 0.45f;
+            for (auto const& rect : g_playTrail) {
                 CCPoint verts[4] = {
                     ccp(rect.getMinX(), rect.getMinY()),
                     ccp(rect.getMinX(), rect.getMaxY()),
@@ -230,7 +249,6 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
 class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
     struct Fields {
         CCDrawNode* m_editorDraw = nullptr;
-        std::vector<CCRect> m_editorTrail;
         bool m_wasTesting = false;
     };
 
@@ -238,7 +256,7 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
     void onStopPlaytest() {
         LevelEditorLayer::onStopPlaytest();
         if (!Mod::get()->getSettingValue<bool>("keep-editor-on-stop")) {
-            m_fields->m_editorTrail.clear();
+            g_editorTrail.clear();
         }
     }
 
@@ -260,7 +278,7 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
 
         if (!Mod::get()->getSettingValue<bool>("enabled")) return;
         if (!Mod::get()->getSettingValue<bool>("show-in-editor")) {
-            m_fields->m_editorTrail.clear();
+            g_editorTrail.clear();
             return;
         }
 
@@ -269,43 +287,20 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
         bool isTesting = (m_playbackMode != PlaybackMode::Not);
 
         if (isTesting && !m_fields->m_wasTesting) {
-            m_fields->m_editorTrail.clear();
+            g_editorTrail.clear();
         }
         m_fields->m_wasTesting = isTesting;
 
-        if (isTesting && showEditorTrail) {
-            if (m_player1) {
-                CCRect r1 = m_player1->getObjectRect();
-                if (r1.origin.x > 1.0f && (m_fields->m_editorTrail.empty() || 
-                    std::abs(m_fields->m_editorTrail.back().origin.x - r1.origin.x) > 0.05f ||
-                    std::abs(m_fields->m_editorTrail.back().origin.y - r1.origin.y) > 0.05f)) {
-                    m_fields->m_editorTrail.push_back(r1);
-                    if (m_fields->m_editorTrail.size() > 600) {
-                        m_fields->m_editorTrail.erase(m_fields->m_editorTrail.begin());
-                    }
-                }
-            }
-            if (m_player2 && m_gameState.m_isDualMode) {
-                CCRect r2 = m_player2->getObjectRect();
-                if (r2.origin.x > 1.0f && (m_fields->m_editorTrail.empty() || 
-                    std::abs(m_fields->m_editorTrail.back().origin.x - r2.origin.x) > 0.05f ||
-                    std::abs(m_fields->m_editorTrail.back().origin.y - r2.origin.y) > 0.05f)) {
-                    m_fields->m_editorTrail.push_back(r2);
-                    if (m_fields->m_editorTrail.size() > 600) {
-                        m_fields->m_editorTrail.erase(m_fields->m_editorTrail.begin());
-                    }
-                }
-            }
-        } else if (!isTesting && !keepOnStop) {
-            m_fields->m_editorTrail.clear();
+        if (!isTesting && !keepOnStop) {
+            g_editorTrail.clear();
         }
 
         ccColor4F pColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("player-color"));
 
         if (showEditorTrail && (isTesting || keepOnStop)) {
             ccColor4F trailColF = pColF;
-            trailColF.a *= 0.6f;
-            for (auto const& rect : m_fields->m_editorTrail) {
+            trailColF.a *= 0.45f;
+            for (auto const& rect : g_editorTrail) {
                 CCPoint verts[4] = {
                     ccp(rect.getMinX(), rect.getMinY()),
                     ccp(rect.getMinX(), rect.getMaxY()),
