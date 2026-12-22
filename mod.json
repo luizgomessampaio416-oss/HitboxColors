@@ -11,7 +11,27 @@
 	"description": "Personalize as cores das hitboxes do player e dos espinhos.",
 	"settings": {
 		"enabled": {
-			"name": "Ativar Cores Customizadas",
+			"name": "Ativar Mod",
+			"type": "bool",
+			"default": true
+		},
+		"show-on-death": {
+			"name": "Mostrar ao Morrer",
+			"type": "bool",
+			"default": true
+		},
+		"show-in-practice": {
+			"name": "Mostrar no Modo Prática",
+			"type": "bool",
+			"default": false
+		},
+		"show-in-editor": {
+			"name": "Mostrar no Editor",
+			"type": "bool",
+			"default": false
+		},
+		"show-trail": {
+			"name": "Mostrar Hitbox Trail (Rastro)",
 			"type": "bool",
 			"default": true
 		},
