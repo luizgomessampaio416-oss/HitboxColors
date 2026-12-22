@@ -20,7 +20,7 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
     CCRect rect = obj->getObjectRect();
     if (rect.size.width <= 0.1f || rect.size.height <= 0.1f) return;
 
-    // 2. Rampas (Slopes) desenhadas como triângulo exato
+    // 2. Rampas (Slopes) com a direção corrigida
     if (obj->m_objectType == GameObjectType::Slope) {
         CCPoint bl = ccp(rect.getMinX(), rect.getMinY());
         CCPoint tl = ccp(rect.getMinX(), rect.getMaxY());
@@ -29,14 +29,14 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
 
         CCPoint verts[3];
         int dir = obj->m_slopeDirection;
-        if (dir == 0) { // Sobe para direita (\)
-            verts[0] = bl; verts[1] = tl; verts[2] = br;
-        } else if (dir == 1) { // Sobe para esquerda (/)
+        if (dir == 0) { // Sobe para direita (/)
             verts[0] = bl; verts[1] = tr; verts[2] = br;
+        } else if (dir == 1) { // Sobe para esquerda (\)
+            verts[0] = bl; verts[1] = tl; verts[2] = br;
         } else if (dir == 2) { // Teto inclinado esquerda
-            verts[0] = bl; verts[1] = tl; verts[2] = tr;
-        } else { // Teto inclinado direita
             verts[0] = tl; verts[1] = tr; verts[2] = br;
+        } else { // Teto inclinado direita
+            verts[0] = bl; verts[1] = tl; verts[2] = tr;
         }
         drawNode->drawPolygon(verts, 3, ccc4f(0, 0, 0, 0), 0.75f, color);
         return;
@@ -107,15 +107,17 @@ static bool isInteractableObject(GameObjectType type) {
     }
 }
 
-static void drawAllLevelObjects(CCDrawNode* drawNode, CCArray* objects) {
+static void drawAllLevelObjects(CCDrawNode* drawNode, CCArray* objects, bool isEditor) {
     if (!drawNode || !objects) return;
 
     bool showSolids = Mod::get()->getSettingValue<bool>("show-solids");
     bool showInteractables = Mod::get()->getSettingValue<bool>("show-interactables");
+    bool showTriggers = isEditor && Mod::get()->getSettingValue<bool>("show-triggers");
 
     ccColor4F hColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("hazard-color"));
     ccColor4F sColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("solid-color"));
     ccColor4F iColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("interactable-color"));
+    ccColor4F tColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("trigger-color"));
 
     for (auto* obj : CCArrayExt<GameObject*>(objects)) {
         if (!obj || !obj->isVisible()) continue;
@@ -127,6 +129,8 @@ static void drawAllLevelObjects(CCDrawNode* drawNode, CCArray* objects) {
             drawObjectHitbox(drawNode, obj, sColF);
         } else if (showInteractables && isInteractableObject(type)) {
             drawObjectHitbox(drawNode, obj, iColF);
+        } else if (showTriggers && type == GameObjectType::Modifier) {
+            drawObjectHitbox(drawNode, obj, tColF);
         }
     }
 }
@@ -209,7 +213,7 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
             drawObjectHitbox(drawNode, m_player2, pColF);
         }
 
-        drawAllLevelObjects(drawNode, m_objects);
+        drawAllLevelObjects(drawNode, m_objects, false);
     }
 };
 
@@ -228,9 +232,10 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
         }
     }
 
+    // Roda o tempo inteiro no Editor, mesmo parado construindo!
     $override
-    void postUpdate(float dt) {
-        LevelEditorLayer::postUpdate(dt);
+    void updateVisibility(float dt) {
+        LevelEditorLayer::updateVisibility(dt);
 
         if (!m_fields->m_editorDraw) {
             m_fields->m_editorDraw = CCDrawNode::create();
@@ -306,6 +311,6 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
             }
         }
 
-        drawAllLevelObjects(drawNode, m_objects);
+        drawAllLevelObjects(drawNode, m_objects, true);
     }
 };
