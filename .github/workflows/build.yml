@@ -14,9 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: Windows
+          - platform: Win64
             os: windows-latest
-            target: Windows
+            target: Win64
           - platform: Android64
             os: ubuntu-latest
             target: Android64
@@ -39,11 +39,17 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: Download all builds
+      - name: Download Windows build
         uses: actions/download-artifact@v4
         with:
-          path: packages
-          merge-multiple: true
+          name: build-Win64
+          path: packages/win
+
+      - name: Download Android build
+        uses: actions/download-artifact@v4
+        with:
+          name: build-Android64
+          path: packages/android
 
       - name: Setup Geode CLI
         uses: geode-sdk/setup-geode@main
@@ -51,7 +57,7 @@ jobs:
       - name: Merge .geode files
         run: |
           mkdir -p final
-          geode package merge packages/*.geode -o final/luizgomessampaio.hitbox-colors.geode
+          geode package merge packages/win/*.geode packages/android/*.geode -o final/luizgomessampaio.hitbox-colors.geode
 
       - name: Upload Universal Mod
         uses: actions/upload-artifact@v4
