@@ -8,17 +8,53 @@ on:
 
 jobs:
   build:
-    name: Build Android64
-    runs-on: ubuntu-latest
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            os: windows-latest
+            target: Windows
+          - platform: Android64
+            os: ubuntu-latest
+            target: Android64
+
     steps:
       - uses: actions/checkout@v4
       - name: Build the mod
         uses: geode-sdk/build-geode-mod@main
         with:
-          target: Android64
+          target: ${{ matrix.target }}
           sdk: nightly
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HitboxColors-Android
+          name: build-${{ matrix.platform }}
           path: build/*.geode
+
+  merge:
+    name: Merge Universal Package
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all builds
+        uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Setup Geode CLI
+        uses: geode-sdk/setup-geode@main
+
+      - name: Merge .geode files
+        run: |
+          mkdir -p final
+          geode package merge packages/*.geode -o final/luizgomessampaio.hitbox-colors.geode
+
+      - name: Upload Universal Mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: HitboxColors-Universal
+          path: final/*.geode
