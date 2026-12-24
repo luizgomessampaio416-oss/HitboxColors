@@ -6,9 +6,9 @@
 	},
 	"id": "luizgomessampaio.hitbox-colors",
 	"name": "Hitbox Colors",
-	"version": "v1.0.0",
+	"version": "v1.1.0",
 	"developer": "Luiz",
-		"description": "Personalize as cores das hitboxes do player, espinhos, blocos, orbs e triggers. AVISO: Desative todas as hitboxes nativas do GD (Prática, Editor e Configurações) e de outros mods para evitar que as cores se misturem.",
+	"description": "Personalize as cores das hitboxes do player, espinhos, blocos, orbs, pads, portais e triggers. AVISO: Desative todas as hitboxes nativas do GD (Prática, Editor e Configurações) e de outros mods para evitar que as cores se misturem.",
 	"settings": {
 		"enabled": {
 			"name": "Ativar Mod",
@@ -35,8 +35,18 @@
 			"type": "bool",
 			"default": true
 		},
-		"show-interactables": {
-			"name": "Mostrar Orbs, Pads e Portais",
+		"show-orbs": {
+			"name": "Mostrar Orbs",
+			"type": "bool",
+			"default": true
+		},
+		"show-pads": {
+			"name": "Mostrar Pads",
+			"type": "bool",
+			"default": true
+		},
+		"show-portals": {
+			"name": "Mostrar Portais",
 			"type": "bool",
 			"default": true
 		},
@@ -60,25 +70,91 @@
 			"type": "bool",
 			"default": false
 		},
+		"rainbow-speed": {
+			"name": "Rainbow Speed",
+			"type": "float",
+			"default": 0.5,
+			"min": 0.05,
+			"max": 5.0,
+			"control": {
+				"slider": true,
+				"slider-step": 0.05
+			}
+		},
+		"player-rainbow": {
+			"name": "Rainbow (Player)",
+			"type": "bool",
+			"default": false
+		},
 		"player-color": {
 			"name": "Cor da Hitbox do Player",
 			"type": "rgba",
 			"default": [255, 255, 0, 255]
+		},
+		"trail-rainbow": {
+			"name": "Rainbow (Hitbox Trail)",
+			"type": "bool",
+			"default": false
+		},
+		"trail-color": {
+			"name": "Cor do Hitbox Trail",
+			"type": "rgba",
+			"default": [255, 255, 0, 115]
+		},
+		"hazard-rainbow": {
+			"name": "Rainbow (Espinhos)",
+			"type": "bool",
+			"default": false
 		},
 		"hazard-color": {
 			"name": "Cor da Hitbox dos Espinhos",
 			"type": "rgba",
 			"default": [0, 255, 255, 255]
 		},
+		"solid-rainbow": {
+			"name": "Rainbow (Blocos Sólidos)",
+			"type": "bool",
+			"default": false
+		},
 		"solid-color": {
 			"name": "Cor dos Blocos Sólidos",
 			"type": "rgba",
 			"default": [0, 120, 255, 255]
 		},
-		"interactable-color": {
-			"name": "Cor das Orbs, Pads e Portais",
+		"orb-rainbow": {
+			"name": "Rainbow (Orbs)",
+			"type": "bool",
+			"default": false
+		},
+		"orb-color": {
+			"name": "Cor das Orbs",
 			"type": "rgba",
 			"default": [0, 255, 80, 255]
+		},
+		"pad-rainbow": {
+			"name": "Rainbow (Pads)",
+			"type": "bool",
+			"default": false
+		},
+		"pad-color": {
+			"name": "Cor dos Pads",
+			"type": "rgba",
+			"default": [255, 160, 0, 255]
+		},
+		"portal-rainbow": {
+			"name": "Rainbow (Portais)",
+			"type": "bool",
+			"default": false
+		},
+		"portal-color": {
+			"name": "Cor dos Portais",
+			"type": "rgba",
+			"default": [255, 60, 200, 255]
+		},
+		"trigger-rainbow": {
+			"name": "Rainbow (Triggers)",
+			"type": "bool",
+			"default": false
 		},
 		"trigger-color": {
 			"name": "Cor dos Triggers (Editor)",
