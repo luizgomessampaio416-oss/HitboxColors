@@ -114,6 +114,10 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
         return;
     }
 
+    if (obj->m_objectType != GameObjectType::Modifier && std::abs(obj->getRotation()) > 0.01f) {
+        obj->updateOrientedBox();
+    }
+
     if (obj->m_orientedBox) {
         auto obb = obj->m_orientedBox;
         if (obb->m_corners[0].x != 0.0f || obb->m_corners[0].y != 0.0f) {
@@ -126,34 +130,6 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
             drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
             return;
         }
-    }
-
-    float rot = obj->getRotation();
-    if (obj->m_objectType != GameObjectType::Modifier && std::abs(rot) > 0.01f) {
-        float hw = (obj->m_width > 0.1f ? obj->m_width : rect.size.width) * std::abs(obj->getScaleX()) * 0.5f;
-        float hh = (obj->m_height > 0.1f ? obj->m_height : rect.size.height) * std::abs(obj->getScaleY()) * 0.5f;
-        CCPoint center = obj->getPosition();
-
-        float rad = -CC_DEGREES_TO_RADIANS(rot);
-        float c = std::cos(rad);
-        float s = std::sin(rad);
-
-        CCPoint offsets[4] = {
-            ccp(-hw, -hh),
-            ccp(-hw,  hh),
-            ccp( hw,  hh),
-            ccp( hw, -hh)
-        };
-
-        CCPoint verts[4];
-        for (int i = 0; i < 4; ++i) {
-            verts[i] = ccp(
-                center.x + offsets[i].x * c - offsets[i].y * s,
-                center.y + offsets[i].x * s + offsets[i].y * c
-            );
-        }
-        drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
-        return;
     }
 
     CCPoint verts[4] = {
