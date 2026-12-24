@@ -4,11 +4,79 @@
 #include <Geode/modify/PlayerObject.hpp>
 #include <vector>
 #include <algorithm>
+#include <cmath>
+#include <chrono>
 
 using namespace geode::prelude;
 
 static std::vector<CCRect> g_playTrail;
 static std::vector<CCRect> g_editorTrail;
+
+static double getCurrentTimeSeconds() {
+    using namespace std::chrono;
+    return duration<double>(steady_clock::now().time_since_epoch()).count();
+}
+
+static ccColor4F hsvToRgb(float h, float s, float v, float a) {
+    h = std::fmod(h, 1.0f);
+    if (h < 0.0f) h += 1.0f;
+
+    int i = static_cast<int>(h * 6.0f);
+    float f = h * 6.0f - i;
+    float p = v * (1.0f - s);
+    float q = v * (1.0f - f * s);
+    float t = v * (1.0f - (1.0f - f) * s);
+
+    float r = 0.0f, g = 0.0f, b = 0.0f;
+    switch (i % 6) {
+        case 0: r = v; g = t; b = p; break;
+        case 1: r = q; g = v; b = p; break;
+        case 2: r = p; g = v; b = t; break;
+        case 3: r = p; g = q; b = v; break;
+        case 4: r = t; g = p; b = v; break;
+        case 5: r = v; g = p; b = q; break;
+    }
+    return ccc4f(r, g, b, a);
+}
+
+static ccColor4F getCategoryColor(std::string const& colorKey, std::string const& rainbowKey, float hueOffset = 0.0f) {
+    ccColor4F baseCol = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>(colorKey));
+    if (!Mod::get()->getSettingValue<bool>(rainbowKey)) {
+        return baseCol;
+    }
+
+    double now = getCurrentTimeSeconds();
+    float speed = static_cast<float>(Mod::get()->getSettingValue<double>("rainbow-speed"));
+    float hue = static_cast<float>(std::fmod(now * speed + hueOffset, 1.0));
+
+    return hsvToRgb(hue, 1.0f, 1.0f, baseCol.a);
+}
+
+static void drawTrailRects(CCDrawNode* drawNode, std::vector<CCRect> const& trail) {
+    ccColor4F baseTrailCol = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("trail-color"));
+    bool trailRainbow = Mod::get()->getSettingValue<bool>("trail-rainbow");
+    double now = trailRainbow ? getCurrentTimeSeconds() : 0.0;
+    float speed = trailRainbow ? static_cast<float>(Mod::get()->getSettingValue<double>("rainbow-speed")) : 0.0f;
+
+    for (size_t i = 0; i < trail.size(); ++i) {
+        auto const& rect = trail[i];
+        ccColor4F col = baseTrailCol;
+
+        if (trailRainbow) {
+            float waveOffset = static_cast<float>(i) * 0.015f;
+            float hue = static_cast<float>(std::fmod(now * speed - waveOffset, 1.0));
+            col = hsvToRgb(hue, 1.0f, 1.0f, baseTrailCol.a);
+        }
+
+        CCPoint verts[4] = {
+            ccp(rect.getMinX(), rect.getMinY()),
+            ccp(rect.getMinX(), rect.getMaxY()),
+            ccp(rect.getMaxX(), rect.getMaxY()),
+            ccp(rect.getMaxX(), rect.getMinY())
+        };
+        drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.5f, col);
+    }
+}
 
 static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F const& color) {
     if (!obj || !drawNode) return;
@@ -69,12 +137,8 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
     drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
 }
 
-static bool isInteractableObject(GameObjectType type) {
+static bool isOrbObject(GameObjectType type) {
     switch (type) {
-        case GameObjectType::YellowJumpPad:
-        case GameObjectType::PinkJumpPad:
-        case GameObjectType::RedJumpPad:
-        case GameObjectType::GravityPad:
         case GameObjectType::YellowJumpRing:
         case GameObjectType::PinkJumpRing:
         case GameObjectType::RedJumpRing:
@@ -85,7 +149,27 @@ static bool isInteractableObject(GameObjectType type) {
         case GameObjectType::DropRing:
         case GameObjectType::CustomRing:
         case GameObjectType::SpiderOrb:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool isPadObject(GameObjectType type) {
+    switch (type) {
+        case GameObjectType::YellowJumpPad:
+        case GameObjectType::PinkJumpPad:
+        case GameObjectType::RedJumpPad:
+        case GameObjectType::GravityPad:
         case GameObjectType::SpiderPad:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool isPortalObject(GameObjectType type) {
+    switch (type) {
         case GameObjectType::TeleportPortal:
         case GameObjectType::CubePortal:
         case GameObjectType::ShipPortal:
@@ -113,13 +197,17 @@ static void drawAllLevelObjects(CCDrawNode* drawNode, CCArray* objects, bool isE
     if (!drawNode || !objects) return;
 
     bool showSolids = Mod::get()->getSettingValue<bool>("show-solids");
-    bool showInteractables = Mod::get()->getSettingValue<bool>("show-interactables");
+    bool showOrbs = Mod::get()->getSettingValue<bool>("show-orbs");
+    bool showPads = Mod::get()->getSettingValue<bool>("show-pads");
+    bool showPortals = Mod::get()->getSettingValue<bool>("show-portals");
     bool showTriggers = isEditor && Mod::get()->getSettingValue<bool>("show-triggers");
 
-    ccColor4F hColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("hazard-color"));
-    ccColor4F sColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("solid-color"));
-    ccColor4F iColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("interactable-color"));
-    ccColor4F tColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("trigger-color"));
+    ccColor4F hColF = getCategoryColor("hazard-color", "hazard-rainbow", 0.0f);
+    ccColor4F sColF = getCategoryColor("solid-color", "solid-rainbow", 0.16f);
+    ccColor4F oColF = getCategoryColor("orb-color", "orb-rainbow", 0.33f);
+    ccColor4F padColF = getCategoryColor("pad-color", "pad-rainbow", 0.50f);
+    ccColor4F porColF = getCategoryColor("portal-color", "portal-rainbow", 0.66f);
+    ccColor4F tColF = getCategoryColor("trigger-color", "trigger-rainbow", 0.83f);
 
     for (auto* obj : CCArrayExt<GameObject*>(objects)) {
         if (!obj || !obj->isVisible()) continue;
@@ -129,8 +217,12 @@ static void drawAllLevelObjects(CCDrawNode* drawNode, CCArray* objects, bool isE
             drawObjectHitbox(drawNode, obj, hColF);
         } else if (showSolids && (type == GameObjectType::Solid || type == GameObjectType::Slope)) {
             drawObjectHitbox(drawNode, obj, sColF);
-        } else if (showInteractables && isInteractableObject(type)) {
-            drawObjectHitbox(drawNode, obj, iColF);
+        } else if (showOrbs && isOrbObject(type)) {
+            drawObjectHitbox(drawNode, obj, oColF);
+        } else if (showPads && isPadObject(type)) {
+            drawObjectHitbox(drawNode, obj, padColF);
+        } else if (showPortals && isPortalObject(type)) {
+            drawObjectHitbox(drawNode, obj, porColF);
         } else if (showTriggers && type == GameObjectType::Modifier) {
             drawObjectHitbox(drawNode, obj, tColF);
         }
@@ -219,20 +311,10 @@ class $modify(CustomHitboxPlayLayer, PlayLayer) {
 
         if (!showOnDeath && !showInPractice) return;
 
-        ccColor4F pColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("player-color"));
+        ccColor4F pColF = getCategoryColor("player-color", "player-rainbow", 0.9f);
 
         if (Mod::get()->getSettingValue<bool>("show-trail")) {
-            ccColor4F trailColF = pColF;
-            trailColF.a *= 0.45f;
-            for (auto const& rect : g_playTrail) {
-                CCPoint verts[4] = {
-                    ccp(rect.getMinX(), rect.getMinY()),
-                    ccp(rect.getMinX(), rect.getMaxY()),
-                    ccp(rect.getMaxX(), rect.getMaxY()),
-                    ccp(rect.getMaxX(), rect.getMinY())
-                };
-                drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.5f, trailColF);
-            }
+            drawTrailRects(drawNode, g_playTrail);
         }
 
         if (m_player1) {
@@ -295,20 +377,10 @@ class $modify(CustomHitboxEditorLayer, LevelEditorLayer) {
             g_editorTrail.clear();
         }
 
-        ccColor4F pColF = ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>("player-color"));
+        ccColor4F pColF = getCategoryColor("player-color", "player-rainbow", 0.9f);
 
         if (showEditorTrail && (isTesting || keepOnStop)) {
-            ccColor4F trailColF = pColF;
-            trailColF.a *= 0.45f;
-            for (auto const& rect : g_editorTrail) {
-                CCPoint verts[4] = {
-                    ccp(rect.getMinX(), rect.getMinY()),
-                    ccp(rect.getMinX(), rect.getMaxY()),
-                    ccp(rect.getMaxX(), rect.getMaxY()),
-                    ccp(rect.getMaxX(), rect.getMinY())
-                };
-                drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.5f, trailColF);
-            }
+            drawTrailRects(drawNode, g_editorTrail);
         }
 
         if (isTesting || keepOnStop) {
