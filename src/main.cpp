@@ -191,7 +191,6 @@ static bool isPortalObject(GameObjectType type) {
         case GameObjectType::RobotPortal:
         case GameObjectType::SpiderPortal:
         case GameObjectType::SwingPortal:
-        case GameObjectType::GravityTogglePortal:
         case GameObjectType::InverseGravityPortal:
         case GameObjectType::NormalGravityPortal:
         case GameObjectType::InverseMirrorPortal:
