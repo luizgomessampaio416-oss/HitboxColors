@@ -114,7 +114,8 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
         return;
     }
 
-    if (obj->m_objectType != GameObjectType::Modifier && std::abs(obj->getRotation()) > 0.01f) {
+    int rawType = static_cast<int>(obj->m_objectType);
+    if (obj->m_objectType != GameObjectType::Modifier && rawType != 45 && std::abs(obj->getRotation()) > 0.01f) {
         obj->updateOrientedBox();
     }
 
@@ -142,6 +143,8 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
 }
 
 static bool isOrbObject(GameObjectType type) {
+    if (static_cast<int>(type) == 36) return true; // Toggle Orb (ID 1594 / Type 36)
+
     switch (type) {
         case GameObjectType::YellowJumpRing:
         case GameObjectType::PinkJumpRing:
@@ -153,6 +156,7 @@ static bool isOrbObject(GameObjectType type) {
         case GameObjectType::DropRing:
         case GameObjectType::CustomRing:
         case GameObjectType::SpiderOrb:
+        case GameObjectType::TeleportOrb:
             return true;
         default:
             return false;
@@ -160,6 +164,8 @@ static bool isOrbObject(GameObjectType type) {
 }
 
 static bool isPadObject(GameObjectType type) {
+    if (static_cast<int>(type) == 40) return true; // Pads especiais da 2.2
+
     switch (type) {
         case GameObjectType::YellowJumpPad:
         case GameObjectType::PinkJumpPad:
@@ -173,6 +179,8 @@ static bool isPadObject(GameObjectType type) {
 }
 
 static bool isPortalObject(GameObjectType type) {
+    if (static_cast<int>(type) == 42) return true; // Gravity Toggle Portal (ID 2926 / Type 42)
+
     switch (type) {
         case GameObjectType::TeleportPortal:
         case GameObjectType::CubePortal:
@@ -183,6 +191,7 @@ static bool isPortalObject(GameObjectType type) {
         case GameObjectType::RobotPortal:
         case GameObjectType::SpiderPortal:
         case GameObjectType::SwingPortal:
+        case GameObjectType::GravityTogglePortal:
         case GameObjectType::InverseGravityPortal:
         case GameObjectType::NormalGravityPortal:
         case GameObjectType::InverseMirrorPortal:
@@ -217,6 +226,8 @@ static void drawAllLevelObjects(CCDrawNode* drawNode, CCArray* objects, bool isE
         if (!obj || !obj->isVisible()) continue;
 
         auto type = obj->m_objectType;
+        int rawType = static_cast<int>(type);
+
         if (type == GameObjectType::Hazard || type == GameObjectType::AnimatedHazard) {
             drawObjectHitbox(drawNode, obj, hColF);
         } else if (showSolids && (type == GameObjectType::Solid || type == GameObjectType::Slope)) {
@@ -227,7 +238,7 @@ static void drawAllLevelObjects(CCDrawNode* drawNode, CCArray* objects, bool isE
             drawObjectHitbox(drawNode, obj, padColF);
         } else if (showPortals && isPortalObject(type)) {
             drawObjectHitbox(drawNode, obj, porColF);
-        } else if (showTriggers && type == GameObjectType::Modifier) {
+        } else if (showTriggers && (type == GameObjectType::Modifier || rawType == 45)) {
             drawObjectHitbox(drawNode, obj, tColF);
         }
     }
