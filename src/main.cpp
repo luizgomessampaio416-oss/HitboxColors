@@ -88,6 +88,28 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
         return;
     }
 
+    int rawType = static_cast<int>(obj->m_objectType);
+    bool isTrigger = (obj->m_objectType == GameObjectType::Modifier || rawType == 45);
+
+    if (!isTrigger && obj->m_objectType != GameObjectType::Slope) {
+        obj->m_isOrientedBoxDirty = true;
+        obj->updateOrientedBox();
+
+        if (obj->m_orientedBox) {
+            auto obb = obj->m_orientedBox;
+            if (obb->m_corners[0].x != 0.0f || obb->m_corners[0].y != 0.0f) {
+                CCPoint verts[4] = {
+                    obb->m_corners[0],
+                    obb->m_corners[1],
+                    obb->m_corners[2],
+                    obb->m_corners[3]
+                };
+                drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
+                return;
+            }
+        }
+    }
+
     CCRect rect = obj->getObjectRect();
     if (rect.size.width <= 0.1f || rect.size.height <= 0.1f) return;
 
@@ -112,25 +134,6 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
         }
         drawNode->drawPolygon(verts, 3, ccc4f(0, 0, 0, 0), 0.75f, color);
         return;
-    }
-
-    int rawType = static_cast<int>(obj->m_objectType);
-    if (obj->m_objectType != GameObjectType::Modifier && rawType != 45 && std::abs(obj->getRotation()) > 0.01f) {
-        obj->updateOrientedBox();
-    }
-
-    if (obj->m_orientedBox) {
-        auto obb = obj->m_orientedBox;
-        if (obb->m_corners[0].x != 0.0f || obb->m_corners[0].y != 0.0f) {
-            CCPoint verts[4] = {
-                obb->m_corners[0],
-                obb->m_corners[1],
-                obb->m_corners[2],
-                obb->m_corners[3]
-            };
-            drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
-            return;
-        }
     }
 
     CCPoint verts[4] = {
