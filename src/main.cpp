@@ -81,39 +81,19 @@ static void drawTrailRects(CCDrawNode* drawNode, std::vector<CCRect> const& trai
 static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F const& color) {
     if (!obj || !drawNode) return;
 
+    CCPoint pos = obj->getPosition();
+
     if (obj->m_objectRadius > 0.0f) {
         float scale = std::max(std::abs(obj->getScaleX()), std::abs(obj->getScaleY()));
         float radius = obj->m_objectRadius * scale;
-        drawNode->drawCircle(obj->getPosition(), radius, ccc4f(0, 0, 0, 0), 0.75f, color, 32);
+        drawNode->drawCircle(pos, radius, ccc4f(0, 0, 0, 0), 0.75f, color, 32);
         return;
     }
 
-    int rawType = static_cast<int>(obj->m_objectType);
-    bool isTrigger = (obj->m_objectType == GameObjectType::Modifier || rawType == 45);
-
-    if (!isTrigger && obj->m_objectType != GameObjectType::Slope) {
-        obj->m_isOrientedBoxDirty = true;
-        obj->updateOrientedBox();
-
-        if (obj->m_orientedBox) {
-            auto obb = obj->m_orientedBox;
-            if (obb->m_corners[0].x != 0.0f || obb->m_corners[0].y != 0.0f) {
-                CCPoint verts[4] = {
-                    obb->m_corners[0],
-                    obb->m_corners[1],
-                    obb->m_corners[2],
-                    obb->m_corners[3]
-                };
-                drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
-                return;
-            }
-        }
-    }
-
-    CCRect rect = obj->getObjectRect();
-    if (rect.size.width <= 0.1f || rect.size.height <= 0.1f) return;
-
     if (obj->m_objectType == GameObjectType::Slope) {
+        CCRect rect = obj->getObjectRect();
+        if (rect.size.width <= 0.1f || rect.size.height <= 0.1f) return;
+
         CCPoint bl = ccp(rect.getMinX(), rect.getMinY());
         CCPoint tl = ccp(rect.getMinX(), rect.getMaxY());
         CCPoint tr = ccp(rect.getMaxX(), rect.getMaxY());
@@ -136,11 +116,51 @@ static void drawObjectHitbox(CCDrawNode* drawNode, GameObject* obj, ccColor4F co
         return;
     }
 
+    float rot = obj->getRotation();
+    float w = 0.0f;
+    float h = 0.0f;
+    CCPoint center = pos;
+
+    if (std::abs(rot) > 0.01f) {
+        obj->setRotation(0.0f);
+        obj->m_isObjectRectDirty = true;
+        CCRect unrotatedRect = obj->getObjectRect();
+        obj->setRotation(rot);
+        obj->m_isObjectRectDirty = true;
+
+        w = unrotatedRect.size.width;
+        h = unrotatedRect.size.height;
+        center = ccp(unrotatedRect.getMidX(), unrotatedRect.getMidY());
+    } else {
+        obj->m_isObjectRectDirty = true;
+        CCRect rect = obj->getObjectRect();
+        w = rect.size.width;
+        h = rect.size.height;
+        center = ccp(rect.getMidX(), rect.getMidY());
+    }
+
+    if (w <= 0.1f || h <= 0.1f) return;
+
+    float hw = w * 0.5f;
+    float hh = h * 0.5f;
+
+    // Cocos2d gira no sentido horario para angulos positivos, entao usamos -rot em radianos
+    float rad = -rot * (3.14159265358979323846f / 180.0f);
+    float c = std::cos(rad);
+    float s = std::sin(rad);
+
+    auto rotateOffset = [&](float dx, float dy) -> CCPoint {
+        return ccp(
+            center.x + (dx * c - dy * s),
+            center.y + (dx * s + dy * c)
+        );
+    };
+
     CCPoint verts[4] = {
-        ccp(rect.getMinX(), rect.getMinY()),
-        ccp(rect.getMinX(), rect.getMaxY()),
-        ccp(rect.getMaxX(), rect.getMaxY()),
-        ccp(rect.getMaxX(), rect.getMinY())
+        rotateOffset(-hw, -hh),
+        rotateOffset(-hw,  hh),
+        rotateOffset( hw,  hh),
+        rotateOffset( hw, -hh)
     };
     drawNode->drawPolygon(verts, 4, ccc4f(0, 0, 0, 0), 0.75f, color);
 }
