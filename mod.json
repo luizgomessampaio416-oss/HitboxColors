@@ -6,7 +6,7 @@
 	},
 	"id": "luizgomessampaio.hitbox-colors",
 	"name": "Hitbox Colors",
-	"version": "v1.1.0",
+	"version": "v1.1.1",
 	"developer": "Luiz",
 	"description": "Personalize as cores das hitboxes do player, espinhos, blocos, orbs, pads, portais e triggers. AVISO: Desative todas as hitboxes nativas do GD (Prática, Editor e Configurações) e de outros mods para evitar que as cores se misturem.",
 	"settings": {
